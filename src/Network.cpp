@@ -134,21 +134,25 @@ myvec Network::create_scalarV(int N, double k){
 
 // Returns initial conditions if set, otherwise creates and returns dummy IC
 myvec Network::genInitialCond() const{
-    myvec ret;
-    int total_states = N_norm+N_NaP*2+2;
-    if(initial.size()==total_states){
-        ret= initial;
+    const int nCore = N_norm + N_NaP*2;      // voltages + NaP h (the original state)
+    const int total_states = nCore + 2;      // + r and theta of the drive oscillator
+    myvec ret(total_states);
+    if(initial.size()==nCore){
+        // initial conditions from the config file (the original 64 values)
+        for(int i=0;i<nCore;++i){
+            ret[i]=initial[i];
+        }
     }else{
-        ret = myvec(total_states);
+        // dummy initial conditions, unchanged from the original
         for (int i=0;i<N_NaP+N_norm;i++){
             ret[i]=ELeak[i];
         }
         for( int i=0;i<N_NaP;++i){
             ret[N_Neurons+i]=(int((i+1)/2)%2)*0.3+0.3;
         }
-        ret[N_Neurons + N_NaP]     = 1.0; // Initial r
-        ret[N_Neurons + N_NaP + 1] = 0.0; // Initial theta 
     }
+    ret[nCore]   = rho;   // r: start on the oscillator's limit cycle
+    ret[nCore+1] = 0.0;   // theta
     return ret;
 }
 
@@ -594,8 +598,8 @@ void Network::step(const myvec &x, myvec &dxdt, double t){
     double r_safe = (r > 1e-6) ? r : 1e-6; // prevent div by 0
     dxdt[idx_r] = r * (rho - r) - (I_t / omega) * std::sin(theta); 
     dxdt[idx_theta] = omega - (I_t / (omega * r_safe)) * std::cos(theta);
-    double alpha = 0.5;
-    //double alpha = (epsilon * r) * (1 + std::cos(theta)) * (1 / 2);
+    //double alpha = 0.5;
+    double alpha = ((epsilon * r) * (1 + std::cos(theta)) / 2);
     //alpha = std::max(0.0, alpha); // Apply floor of 0
 
 
